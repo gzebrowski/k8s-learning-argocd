@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: k8s-learning-api
+
+spec:
+  replicas: 3
+
+  selector:
+    matchLabels:
+      app: k8s-learning-api
+
+  template:
+    metadata:
+      labels:
+        app: k8s-learning-api
+
+    spec:
+      containers:
+        - name: api
+          image: k8s-learning-api:4.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          env:
+            - name: APP_MESSAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: k8s-learning-api-config
+                  key: APP_MESSAGE
+            - name: APP_MESSAGE_ROOT
+              valueFrom:
+                configMapKeyRef:
+                  name: k8s-learning-api-config
+                  key: APP_MESSAGE_ROOT
+
+            - name: DATABASE_HOST
+              value: postgres
+
+            - name: DATABASE_PORT
+              value: "5432"
+
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+          # to apply all environments we should use:
+          # envFrom:
+          #  - configMapRef:
+          #     name: k8s-learning-api-config
+          volumeMounts:
+            - name: app-data
+              mountPath: /data
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+      volumes:
+        - name: app-data
+          emptyDir: {}
